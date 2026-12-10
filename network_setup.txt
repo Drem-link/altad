@@ -36,6 +36,8 @@ echo "172.16.2.1/28" > /etc/net/ifaces/ens21/ipv4address
 
 systemctl restart network
 
+timedatectl set-timezone Asia/Magadan
+
 echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-forward.conf
 sysctl -p /etc/sysctl.d/99-forward.conf
 
@@ -57,6 +59,14 @@ iptables -t nat -L -n -v
 
 HQ-RTR
 команды
+
+enable
+configure terminal
+hostname hq-rtr.au-team.irpo
+username net_admin
+ password <ПАРОЛЬ_ИЗ_ЗАДАНИЯ>
+ role admin
+ exit
 
 interface isp
  ip address 172.16.1.2/28
@@ -148,17 +158,16 @@ ntp timezone utc+11
 end
 write memory
 
-
 BR-RTR
 команды
 
 enable
 configure terminal
-hostname br-rtr
+hostname br-rtr.au-team.irpo
 ip domain-name au-team.irpo
 
 username net_admin
- password <НОВЫЙ_ПАРОЛЬ>
+ password <ПАРОЛЬ_ИЗ_ЗАДАНИЯ>
  role admin
  exit
 
@@ -215,23 +224,15 @@ write memory
 
 
 BR-FW
-команды / настройки в Web UI
+настройки
 
-Это настройки в Web UI, не команды терминала:
-
-WAN, подключённый к br-rtr te1:
-  IP address: 172.16.30.2/30
-  Gateway: 172.16.30.1
-
-LAN, подключённый к br-srv:
-  IP address: 172.16.40.1/28
-
+Hostname: br-fw.au-team.irpo
+WAN: 172.16.30.2/30
+Gateway: 172.16.30.1
+LAN: 172.16.40.1/28
 DNS: 172.16.100.2
-Timezone: Asia/Magadan (UTC+11)
-
-Настроить политики LAN/WAN и доступ к DNS согласно требованиям стенда.
-Если включён OSPF, настроить его на WAN в area 0 с тем же MD5-ключом,
-что используется на HQ-RTR и BR-RTR; анонсировать 172.16.40.0/28.
+Timezone: Asia/Magadan
+OSPF: WAN, area 0, network 172.16.40.0/28
 
 
 HQ-SRV
@@ -264,7 +265,7 @@ echo 'sshuser ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/sshuser
 chmod 440 /etc/sudoers.d/sshuser
 visudo -cf /etc/sudoers.d/sshuser
 
-# В /etc/openssh/sshd_config выставить без дублей:
+# /etc/openssh/sshd_config
 # Port 2027
 # AllowUsers sshuser
 # MaxAuthTries 2
@@ -307,10 +308,6 @@ host hq-rtr.au-team.irpo
 host 172.16.100.2
 ping -c 2 172.16.100.1
 
-Примечание: wheel и NOPASSWD:ALL дают sudo-доступ двумя способами.
-NOPASSWD:ALL предоставляет полный root-доступ без пароля.
-
-
 HQ-CLI
 команды
 
@@ -336,16 +333,56 @@ host hq-srv.au-team.irpo
 ping -c 2 172.16.200.1
 ping -c 2 8.8.8.8
 
-ens19 должен быть подключён к VLAN 200; IP и DNS ожидаются от DHCP-сервера HQ-RTR.
+
+HQ-SW
+настройки
+
+VLAN 100: HQ-SRV
+VLAN 200: HQ-CLI
+VLAN 999: управление
+Trunk: HQ-RTR te1, VLAN 100, 200, 999
 
 
 BR-SRV
-команды / параметры сети
+команды
 
-ОС и имя интерфейса не указаны, поэтому команды настройки интерфейса
-здесь не приводятся.
+ip -br link
+hostnamectl set-hostname br-srv.au-team.irpo
 
-Hostname: br-srv.au-team.irpo
-IP address: 172.16.40.2/28
-Gateway: 172.16.40.1
-DNS: 172.16.100.2
+IFACE=ens18
+mkdir -p "/etc/net/ifaces/$IFACE"
+cat > "/etc/net/ifaces/$IFACE/options" <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=static
+CONFIG_IPV4=yes
+EOF
+echo "172.16.40.2/28" > "/etc/net/ifaces/$IFACE/ipv4address"
+echo "default via 172.16.40.1" > "/etc/net/ifaces/$IFACE/ipv4route"
+cat > "/etc/net/ifaces/$IFACE/resolv.conf" <<'EOF'
+search au-team.irpo
+nameserver 172.16.100.2
+EOF
+systemctl restart network
+
+useradd -m -u 2027 sshuser
+passwd sshuser
+usermod -aG wheel sshuser
+echo 'sshuser ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/sshuser
+chmod 440 /etc/sudoers.d/sshuser
+visudo -cf /etc/sudoers.d/sshuser
+
+# /etc/openssh/sshd_config
+# Port 2027
+# AllowUsers sshuser
+# MaxAuthTries 2
+# Banner /etc/openssh/banner
+vi /etc/openssh/sshd_config
+echo "Authorized access only" > /etc/openssh/banner
+sshd -t && systemctl restart sshd
+timedatectl set-timezone Asia/Magadan
+
+ip -br a
+ip route
+ss -tlnp | grep 2027
