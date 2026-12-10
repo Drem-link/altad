@@ -1,0 +1,351 @@
+ISP
+команды
+
+ip -br link
+hostnamectl set-hostname isp.au-team.irpo
+
+for iface in ens19 ens20 ens21; do
+  mkdir -p "/etc/net/ifaces/$iface"
+done
+
+cat > /etc/net/ifaces/ens19/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=dhcp
+CONFIG_IPV4=yes
+EOF
+
+cat > /etc/net/ifaces/ens20/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=static
+CONFIG_IPV4=yes
+EOF
+echo "172.16.1.1/28" > /etc/net/ifaces/ens20/ipv4address
+
+cat > /etc/net/ifaces/ens21/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=static
+CONFIG_IPV4=yes
+EOF
+echo "172.16.2.1/28" > /etc/net/ifaces/ens21/ipv4address
+
+systemctl restart network
+
+echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-forward.conf
+sysctl -p /etc/sysctl.d/99-forward.conf
+
+apt-get update
+apt-get install -y iptables
+
+iptables -t nat -A POSTROUTING -o ens19 -j MASQUERADE
+iptables -A FORWARD -i ens20 -o ens19 -j ACCEPT
+iptables -A FORWARD -i ens21 -o ens19 -j ACCEPT
+iptables -A FORWARD -i ens19 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables-save > /etc/sysconfig/iptables
+systemctl enable --now iptables
+
+ip -br a
+sysctl net.ipv4.ip_forward
+iptables -S FORWARD
+iptables -t nat -L -n -v
+
+
+HQ-RTR
+команды
+
+interface isp
+ ip address 172.16.1.2/28
+ exit
+port te0
+ service-instance te0/isp
+  encapsulation untagged
+  exit
+ exit
+interface isp
+ connect port te0 service-instance te0/isp
+ exit
+ip route 0.0.0.0/0 172.16.1.1
+
+interface vl100
+ ip address 172.16.100.1/27
+ ip nat inside
+ exit
+interface vl200
+ ip address 172.16.200.1/28
+ ip nat inside
+ exit
+interface vl999
+ ip address 172.16.99.1/29
+ ip nat inside
+ exit
+
+port te1
+ service-instance te1/vl100
+  encapsulation dot1q 100 exact
+  rewrite pop 1
+  exit
+ service-instance te1/vl200
+  encapsulation dot1q 200 exact
+  rewrite pop 1
+  exit
+ service-instance te1/vl999
+  encapsulation dot1q 999 exact
+  rewrite pop 1
+ exit
+
+interface vl100
+ connect port te1 service-instance te1/vl100
+ exit
+interface vl200
+ connect port te1 service-instance te1/vl200
+ dhcp-server 1
+ exit
+interface vl999
+ connect port te1 service-instance te1/vl999
+ exit
+
+interface tunnel.0
+ ip address 10.10.10.1/30
+ ip mtu 1400
+ ip tunnel 172.16.1.2 172.16.2.2 mode gre
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 <ОБЩИЙ_КЛЮЧ_OSPF>
+ exit
+
+router ospf 1
+ passive-interface default
+ no passive-interface tunnel.0
+ network 10.10.10.0/30 area 0
+ network 172.16.100.0/27 area 0
+ network 172.16.200.0/28 area 0
+ network 172.16.99.0/29 area 0
+ exit
+
+ip pool hq-cli
+ range 172.16.200.2-172.16.200.14
+ exit
+dhcp-server 1
+ pool hq-cli 1
+ mask 255.255.255.240
+ gateway 172.16.200.1
+ dns 172.16.100.2
+ domain-name au-team.irpo
+ exit
+
+interface isp
+ ip nat outside
+ exit
+ip nat pool HQ 172.16.99.1-172.16.200.254
+ip nat source dynamic inside-to-outside pool HQ overload 172.16.1.2
+
+ip name-server 172.16.100.2
+ntp timezone utc+11
+end
+write memory
+
+
+BR-RTR
+команды
+
+enable
+configure terminal
+hostname br-rtr
+ip domain-name au-team.irpo
+
+username net_admin
+ password <НОВЫЙ_ПАРОЛЬ>
+ role admin
+ exit
+
+interface isp
+ ip address 172.16.2.2/28
+ ip nat outside
+ exit
+port te0
+ service-instance te0/isp
+  encapsulation untagged
+  exit
+ exit
+interface isp
+ connect port te0 service-instance te0/isp
+ exit
+
+interface fw
+ ip address 172.16.30.1/30
+ ip nat inside
+ exit
+port te1
+ service-instance te1/fw
+  encapsulation untagged
+  exit
+ exit
+interface fw
+ connect port te1 service-instance te1/fw
+ exit
+
+ip route 0.0.0.0/0 172.16.2.1
+
+interface tunnel.0
+ ip address 10.10.10.2/30
+ ip mtu 1400
+ ip tunnel 172.16.2.2 172.16.1.2 mode gre
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 <ОБЩИЙ_КЛЮЧ_OSPF>
+ exit
+
+router ospf 1
+ passive-interface default
+ no passive-interface tunnel.0
+ no passive-interface fw
+ network 10.10.10.0/30 area 0
+ network 172.16.30.0/30 area 0
+ exit
+
+ip nat pool BR 172.16.30.1-172.16.40.14
+ip nat source dynamic inside-to-outside pool BR overload 172.16.2.2
+ip name-server 172.16.100.2
+ntp timezone utc+11
+end
+write memory
+
+
+BR-FW
+команды / настройки в Web UI
+
+Это настройки в Web UI, не команды терминала:
+
+WAN, подключённый к br-rtr te1:
+  IP address: 172.16.30.2/30
+  Gateway: 172.16.30.1
+
+LAN, подключённый к br-srv:
+  IP address: 172.16.40.1/28
+
+DNS: 172.16.100.2
+Timezone: Asia/Magadan (UTC+11)
+
+Настроить политики LAN/WAN и доступ к DNS согласно требованиям стенда.
+Если включён OSPF, настроить его на WAN в area 0 с тем же MD5-ключом,
+что используется на HQ-RTR и BR-RTR; анонсировать 172.16.40.0/28.
+
+
+HQ-SRV
+команды
+
+ip -br link
+hostnamectl set-hostname hq-srv.au-team.irpo
+
+mkdir -p /etc/net/ifaces/ens18
+cat > /etc/net/ifaces/ens18/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=static
+CONFIG_IPV4=yes
+EOF
+echo "172.16.100.2/27" > /etc/net/ifaces/ens18/ipv4address
+echo "default via 172.16.100.1" > /etc/net/ifaces/ens18/ipv4route
+
+cat > /etc/net/ifaces/ens18/resolv.conf <<'EOF'
+search au-team.irpo
+nameserver 172.16.100.2
+EOF
+systemctl restart network
+
+useradd -m -u 2027 sshuser
+passwd sshuser
+usermod -aG wheel sshuser
+echo 'sshuser ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/sshuser
+chmod 440 /etc/sudoers.d/sshuser
+visudo -cf /etc/sudoers.d/sshuser
+
+# В /etc/openssh/sshd_config выставить без дублей:
+# Port 2027
+# AllowUsers sshuser
+# MaxAuthTries 2
+# Banner /etc/openssh/banner
+vi /etc/openssh/sshd_config
+echo "Authorized access only" > /etc/openssh/banner
+sshd -t && systemctl restart sshd
+
+apt-get update
+apt-get install -y dnsmasq
+cp -n /etc/dnsmasq.conf /etc/dnsmasq.conf.bak
+cat > /etc/dnsmasq.conf <<'EOF'
+no-resolv
+server=77.88.8.7
+server=77.88.8.3
+domain=au-team.irpo
+local=/au-team.irpo/
+listen-address=127.0.0.1,172.16.100.2
+bind-dynamic
+address=/hq-rtr.au-team.irpo/172.16.100.1
+address=/br-rtr.au-team.irpo/172.16.30.1
+address=/br-fw.au-team.irpo/172.16.30.2
+address=/hq-cli.au-team.irpo/172.16.200.2
+address=/docker.au-team.irpo/172.16.1.1
+address=/web.au-team.irpo/172.16.2.1
+host-record=hq-srv.au-team.irpo,172.16.100.2
+host-record=br-srv.au-team.irpo,172.16.40.2
+EOF
+systemctl enable --now dnsmasq
+systemctl restart dnsmasq
+timedatectl set-timezone Asia/Magadan
+
+ip -br a
+ip route
+id sshuser
+sudo -l -U sshuser
+ss -tlnp | grep 2027
+ss -tulnp | grep ':53'
+host hq-rtr.au-team.irpo
+host 172.16.100.2
+ping -c 2 172.16.100.1
+
+Примечание: wheel и NOPASSWD:ALL дают sudo-доступ двумя способами.
+NOPASSWD:ALL предоставляет полный root-доступ без пароля.
+
+
+HQ-CLI
+команды
+
+ip -br link
+hostnamectl set-hostname hq-cli.au-team.irpo
+
+mkdir -p /etc/net/ifaces/ens19
+cat > /etc/net/ifaces/ens19/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=dhcp
+CONFIG_IPV4=yes
+EOF
+
+systemctl restart network
+timedatectl set-timezone Asia/Magadan
+
+ip -br a
+ip route
+cat /etc/resolv.conf
+host hq-srv.au-team.irpo
+ping -c 2 172.16.200.1
+ping -c 2 8.8.8.8
+
+ens19 должен быть подключён к VLAN 200; IP и DNS ожидаются от DHCP-сервера HQ-RTR.
+
+
+BR-SRV
+команды / параметры сети
+
+ОС и имя интерфейса не указаны, поэтому команды настройки интерфейса
+здесь не приводятся.
+
+Hostname: br-srv.au-team.irpo
+IP address: 172.16.40.2/28
+Gateway: 172.16.40.1
+DNS: 172.16.100.2
