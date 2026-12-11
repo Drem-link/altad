@@ -183,6 +183,8 @@ interface isp
 interface fw
  ip address 172.16.30.1/30
  ip nat inside
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 P@ssw0rd123
  exit
 port te1
  service-instance te1/fw
@@ -218,6 +220,12 @@ ntp timezone utc+11
 end
 write memory
 
+# Проверка соседства BR-RTR <-> BR-FW (должен появиться FULL/сосед 172.16.30.2):
+show ip ospf neighbor
+show ip ospf interface fw
+show ip route
+
+
 
 BR-FW
 настройки
@@ -228,9 +236,14 @@ Gateway: 172.16.30.1
 LAN: 172.16.40.1/28
 DNS: 172.16.100.2
 Timezone: Asia/Magadan
-OSPF: WAN, area 0, network 172.16.40.0/28
 
-
+OSPF (Ideco Web UI; параметры соседства должны совпасть с BR-RTR):
+  - Включить OSPF на WAN 172.16.30.2/30, area 0.
+  - Добавить/объявить сеть WAN 172.16.30.0/30 в area 0 — без неё
+    соседство с BR-RTR не сформируется.
+  - Объявить LAN 172.16.40.0/28 в area 0, чтобы BR-SRV был достижим.
+  - Включить MD5-аутентификацию на WAN: key-id 1, пароль P@ssw0rd123.
+  - Разрешить OSPF (IP protocol 89) на WAN в локальной политике firewall.
 HQ-SRV
 команды
 
