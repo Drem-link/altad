@@ -241,18 +241,18 @@ HQ-SRV
 ip -br link
 hostnamectl set-hostname hq-srv.au-team.irpo
 
-mkdir -p /etc/net/ifaces/ens18
-cat > /etc/net/ifaces/ens18/options <<'EOF'
+mkdir -p /etc/net/ifaces/ens19
+cat > /etc/net/ifaces/ens19/options <<'EOF'
 TYPE=eth
 DISABLED=no
 NM_CONTROLLED=no
 BOOTPROTO=static
 CONFIG_IPV4=yes
 EOF
-echo "172.16.100.2/27" > /etc/net/ifaces/ens18/ipv4address
-echo "default via 172.16.100.1" > /etc/net/ifaces/ens18/ipv4route
+echo "172.16.100.2/27" > /etc/net/ifaces/ens19/ipv4address
+echo "default via 172.16.100.1" > /etc/net/ifaces/ens19/ipv4route
 
-cat > /etc/net/ifaces/ens18/resolv.conf <<'EOF'
+cat > /etc/net/ifaces/ens19/resolv.conf <<'EOF'
 search au-team.irpo
 nameserver 172.16.100.2
 EOF
