@@ -38,10 +38,19 @@
     .intro { color: var(--muted); margin: 0; max-width: 700px; }
     .status { color: #a7b5ca; display: flex; gap: 9px; align-items: center; padding: 10px 13px; border: 1px solid var(--line); border-radius: 999px; background: #101a2b; white-space: nowrap; }
     .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px #67dfb277; }
-    .modulebar { display: flex; gap: 10px; align-items: stretch; margin: 25px 0 14px; }
+    .assignmentbar { display: flex; gap: 10px; margin: 25px 0 10px; }
+    .assignment-tab {
+      flex: 1; padding: 10px 14px; color: var(--muted); border: 1px solid var(--line);
+      border-radius: 10px; background: #10192a; text-align: left; cursor: pointer;
+      font-weight: 750; transition: border-color .18s, background .18s;
+    }
+    .assignment-tab:hover { border-color: #506583; color: var(--text); }
+    .assignment-tab.active { border-color: var(--blue); background: #1a2340; color: var(--text); }
+    .assignment-tab span { display: block; color: var(--muted); font-size: 11px; font-weight: 450; margin-top: 2px; }
+    .modulebar { display: flex; gap: 8px; align-items: stretch; margin: 0 0 14px; overflow-x: auto; padding: 2px 0 7px; }
     .module-tab {
-      display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1;
-      padding: 12px 15px; color: var(--muted); border: 1px solid var(--line);
+      display: flex; align-items: center; gap: 9px; min-width: 155px; flex: 0 0 auto;
+      padding: 9px 12px; color: var(--muted); border: 1px solid var(--line);
       border-radius: 12px; background: #10192a; text-align: left; cursor: pointer;
       transition: border-color .18s, background .18s, transform .18s;
     }
@@ -81,9 +90,18 @@
     .node:focus-visible .node-box { stroke: #fff; stroke-width: 2.5; }
     .node.selected { filter: drop-shadow(0 5px 12px #62d8ef25); }
     .node.dim { opacity: .35; }
-    .node-icon { fill: #233751; stroke: #54708e; stroke-width: 1; }
-    .node-title { fill: #edf3ff; font-size: 12px; font-weight: 800; text-anchor: middle; }
-    .node-sub { fill: #a1afc5; font-size: 10px; text-anchor: middle; }
+    .device-icon { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .router-icon { color: #62d8ef; stroke: #62d8ef; }
+    .server-icon { color: #67dfb2; stroke: #67dfb2; }
+    .workstation-icon { color: #a9a0ff; stroke: #a9a0ff; }
+    .switch-icon { color: #ffbf69; stroke: #ffbf69; }
+    .firewall-icon { color: #f08bcc; stroke: #f08bcc; }
+    .icon-shell { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
+    .icon-detail { fill: none; stroke: currentColor; }
+    .icon-light { fill: currentColor; stroke: none; }
+    .node-title { fill: #edf3ff; font-size: 12px; font-weight: 800; text-anchor: start; }
+    .node-sub { fill: #a1afc5; font-size: 9px; text-anchor: start; }
+    .switch-label { font-size: 8px; }
     .node-ip { fill: #72d6ec; font: 9px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
     .node.active .node-box { stroke: var(--green); }
     .node.active .node-icon { fill: #193d3a; stroke: var(--green); }
@@ -125,7 +143,7 @@
       .app { padding-top: 20px; }
       .topbar { display: block; }
       .status { display: inline-flex; margin-top: 13px; }
-      .modulebar { display: grid; grid-template-columns: 1fr; }
+      .assignmentbar { display: grid; grid-template-columns: 1fr; }
       .module-tab { padding: 10px 13px; }
       .toolbar { align-items: flex-start; flex-direction: column; }
       .download { width: 100%; }
@@ -139,12 +157,13 @@
       <div>
         <div class="eyebrow">AU-Team · network lab</div>
         <h1>Карта сети</h1>
-        <p class="intro">Интерактивная схема: выберите устройство, изучите интерфейсы и команды по этапам, скачайте конфигурацию целиком.</p>
+        <p class="intro">Выберите задание и его пункт, затем устройство на схеме — увидите адреса и команды именно для этого шага. Конфигурацию можно скачать целиком для пункта или отдельно для устройства.</p>
       </div>
       <div class="status"><i></i> Топология из network_setup.txt</div>
     </header>
 
-    <nav class="modulebar" id="modules" aria-label="Этапы настройки"></nav>
+    <nav class="assignmentbar" id="assignments" aria-label="Задания"></nav>
+    <nav class="modulebar" id="modules" aria-label="Пункты задания"></nav>
     <div class="toolbar">
       <div class="module-description" id="module-description"></div>
       <button class="download" id="download-module" type="button" aria-label="Скачать команды текущего этапа">
@@ -175,78 +194,105 @@
             <text class="zone-label" x="662" y="82">BR · ФИЛИАЛ</text>
 
             <g id="links">
-              <path class="link" data-from="hq-srv" data-to="hq-rtr" d="M225 175 C263 175 273 232 310 232" />
-              <path class="link" data-from="hq-cli" data-to="hq-rtr" d="M225 333 C263 333 272 268 310 268" />
-              <path class="link" data-from="hq-sw" data-to="hq-rtr" d="M225 470 C266 470 267 289 310 280" />
-              <path class="link" data-from="hq-rtr" data-to="isp" d="M430 244 C465 244 475 244 510 244" />
-              <path class="link" data-from="isp" data-to="br-rtr" d="M590 244 C625 244 635 244 670 244" />
+              <path class="link" data-from="hq-srv" data-to="hq-sw" d="M160 265 C180 265 145 335 165 335" />
+              <path class="link" data-from="hq-cli" data-to="hq-sw" d="M225 430 L225 365" />
+              <path class="link" data-from="hq-sw" data-to="hq-rtr" d="M285 335 C310 335 285 270 310 270" />
+              <path class="link" data-from="hq-rtr" data-to="isp" d="M430 244 C450 244 470 244 490 244" />
+              <path class="link" data-from="isp" data-to="br-rtr" d="M610 244 C630 244 650 244 670 244" />
               <path class="link" data-from="br-rtr" data-to="br-fw" d="M790 260 C826 260 832 335 852 335" />
               <path class="link" data-from="br-fw" data-to="br-srv" d="M852 393 C852 425 852 440 852 463" />
               <path class="link backup" data-from="hq-rtr" data-to="br-rtr" d="M370 224 C423 122 638 122 730 224" />
-              <g transform="translate(269 176)"><rect class="link-label-bg" width="48" height="19" rx="6"/><text class="link-label" x="24" y="13">VLAN 100</text></g>
-              <g transform="translate(267 316)"><rect class="link-label-bg" width="48" height="19" rx="6"/><text class="link-label" x="24" y="13">VLAN 200</text></g>
-              <g transform="translate(259 384)"><rect class="link-label-bg" width="56" height="19" rx="6"/><text class="link-label" x="28" y="13">TRUNK te1</text></g>
-              <g transform="translate(437 222)"><rect class="link-label-bg" width="54" height="19" rx="6"/><text class="link-label" x="27" y="13">te0 · ISP</text></g>
-              <g transform="translate(594 222)"><rect class="link-label-bg" width="54" height="19" rx="6"/><text class="link-label" x="27" y="13">te0 · ISP</text></g>
-              <g transform="translate(802 288)"><rect class="link-label-bg" width="45" height="19" rx="6"/><text class="link-label" x="22.5" y="13">172.16.30/30</text></g>
-              <g transform="translate(824 422)"><rect class="link-label-bg" width="57" height="19" rx="6"/><text class="link-label" x="28.5" y="13">172.16.40/28</text></g>
-              <g transform="translate(503 112)"><rect class="link-label-bg" width="90" height="19" rx="6"/><text class="link-label" x="45" y="13">GRE · OSPF area 0</text></g>
+                <g data-link="hq-srv|hq-sw" transform="translate(110 290)"><rect class="link-label-bg" width="48" height="19" rx="6"/><text class="link-label" x="24" y="13">VLAN 100</text></g>
+                <g data-link="hq-cli|hq-sw" transform="translate(231 385)"><rect class="link-label-bg" width="48" height="19" rx="6"/><text class="link-label" x="24" y="13">VLAN 200</text></g>
+                <g data-link="hq-sw|hq-rtr" transform="translate(276 298)"><rect class="link-label-bg" width="56" height="19" rx="6"/><text class="link-label" x="28" y="13">TRUNK te1</text></g>
+                <g data-link="hq-rtr|isp" transform="translate(437 222)"><rect class="link-label-bg" width="54" height="19" rx="6"/><text class="link-label" x="27" y="13">te0 · ISP</text></g>
+                <g data-link="isp|br-rtr" transform="translate(611 222)"><rect class="link-label-bg" width="54" height="19" rx="6"/><text class="link-label" x="27" y="13">te0 · ISP</text></g>
+                <g data-link="br-rtr|br-fw" transform="translate(802 288)"><rect class="link-label-bg" width="45" height="19" rx="6"/><text class="link-label" x="22.5" y="13">172.16.30/30</text></g>
+                <g data-link="br-fw|br-srv" transform="translate(824 422)"><rect class="link-label-bg" width="57" height="19" rx="6"/><text class="link-label" x="28.5" y="13">172.16.40/28</text></g>
+                <g data-link="hq-rtr|br-rtr" transform="translate(503 112)"><rect class="link-label-bg" width="90" height="19" rx="6"/><text class="link-label" x="45" y="13">GRE · OSPF area 0</text></g>
             </g>
 
-            <g class="node" data-device="hq-srv" transform="translate(105 145)" role="button" tabindex="0" aria-label="HQ-SRV, 172.16.100.2">
+            <g class="node" data-device="hq-srv" transform="translate(40 235)" role="button" tabindex="0" aria-label="HQ-SRV, 172.16.100.2">
               <rect class="node-box" width="120" height="60" />
-              <circle class="node-icon" cx="20" cy="21" r="10" />
-              <text class="node-title" x="68" y="23">HQ-SRV</text>
-              <text class="node-sub" x="68" y="39">DNS · NFS · web</text>
+              <g class="device-icon server-icon" transform="translate(9 15)">
+                <rect class="icon-shell" x="3" y="1" width="18" height="25" rx="3" />
+                <path class="icon-detail" d="M7 7h10M7 13h10M7 19h6" />
+                <circle class="icon-light" cx="17" cy="19" r="1.2" />
+              </g>
+              <text class="node-title" x="41" y="23">HQ-SRV</text>
+              <text class="node-sub" x="41" y="39">DNS · NFS · web</text>
               <text class="node-ip" x="60" y="53">172.16.100.2</text>
             </g>
-            <g class="node" data-device="hq-cli" transform="translate(105 303)" role="button" tabindex="0" aria-label="HQ-CLI, DHCP">
+            <g class="node" data-device="hq-cli" transform="translate(165 430)" role="button" tabindex="0" aria-label="HQ-CLI, DHCP">
               <rect class="node-box" width="120" height="60" />
-              <circle class="node-icon" cx="20" cy="21" r="10" />
-              <text class="node-title" x="68" y="23">HQ-CLI</text>
-              <text class="node-sub" x="68" y="39">DHCP · клиент</text>
+              <g class="device-icon workstation-icon" transform="translate(8 17)">
+                <rect class="icon-shell" x="1" y="1" width="22" height="15" rx="2.5" />
+                <path class="icon-detail" d="M12 16v5m-5 0h10m-3-10-3-3-3 3" />
+              </g>
+              <text class="node-title" x="41" y="23">HQ-CLI</text>
+              <text class="node-sub" x="41" y="39">DHCP · клиент</text>
               <text class="node-ip" x="60" y="53">VLAN 200</text>
             </g>
-            <g class="node" data-device="hq-sw" transform="translate(105 440)" role="button" tabindex="0" aria-label="HQ-SW, VLAN 100 200 999">
+            <g class="node" data-device="hq-sw" transform="translate(165 305)" role="button" tabindex="0" aria-label="HQ-SW, VLAN 100 200 999">
               <rect class="node-box" width="120" height="60" />
-              <circle class="node-icon" cx="20" cy="21" r="10" />
-              <text class="node-title" x="68" y="23">HQ-SW</text>
-              <text class="node-sub" x="68" y="39">VLAN 100 / 200 / 999</text>
+              <g class="device-icon switch-icon" transform="translate(8 17)">
+                <rect class="icon-shell" x="1" y="3" width="22" height="13" rx="3" />
+                <path class="icon-detail" d="M5 9h5m-2-2 2 2-2 2m4-2h5m-2-2 2 2-2 2" />
+                <circle class="icon-light" cx="6" cy="20" r="1" /><circle class="icon-light" cx="11" cy="20" r="1" /><circle class="icon-light" cx="16" cy="20" r="1" />
+              </g>
+              <text class="node-title" x="41" y="23">HQ-SW</text>
+              <text class="node-sub switch-label" x="41" y="39">VLAN 100 / 200 / 999</text>
               <text class="node-ip" x="60" y="53">trunk → te1</text>
             </g>
             <g class="node" data-device="hq-rtr" transform="translate(310 214)" role="button" tabindex="0" aria-label="HQ-RTR, router">
               <rect class="node-box" width="120" height="60" />
-              <circle class="node-icon" cx="20" cy="21" r="10" />
-              <text class="node-title" x="69" y="23">HQ-RTR</text>
-              <text class="node-sub" x="69" y="39">EcoRouter · HQ</text>
-              <text class="node-ip" x="60" y="53">172.16.1.2 · te0/te1</text>
+              <g class="device-icon router-icon" transform="translate(8 17)">
+                <rect class="icon-shell" x="1" y="6" width="22" height="13" rx="4" />
+                <path class="icon-detail" d="M6 3V1m0 0L4 3m2-2 2 2m9 0V1m0 0-2 2m2-2 2 2m-13 9h3m-1.5-1.5L11 12l-1.5 1.5m7-1.5h3m-1.5-1.5L20 12l-1.5 1.5" />
+              </g>
+              <text class="node-title" x="41" y="23">HQ-RTR</text>
+              <text class="node-sub" x="41" y="39">EcoRouter · HQ</text>
+              <text class="node-ip" x="60" y="53">172.16.1.2 · te0</text>
             </g>
-            <g class="node" data-device="isp" transform="translate(510 214)" role="button" tabindex="0" aria-label="ISP router">
-              <rect class="node-box" width="80" height="60" />
-              <circle class="node-icon" cx="18" cy="21" r="10" />
-              <text class="node-title" x="51" y="23">ISP</text>
-              <text class="node-sub" x="51" y="39">шлюз / NAT</text>
-              <text class="node-ip" x="40" y="53">.1.1 · .2.1</text>
+            <g class="node" data-device="isp" transform="translate(490 214)" role="button" tabindex="0" aria-label="ISP router">
+              <rect class="node-box" width="120" height="60" />
+              <g class="device-icon router-icon" transform="translate(8 17)">
+                <rect class="icon-shell" x="1" y="6" width="22" height="13" rx="4" />
+                <path class="icon-detail" d="M6 3V1m0 0L4 3m2-2 2 2m9 0V1m0 0-2 2m2-2 2 2m-13 9h3m-1.5-1.5L11 12l-1.5 1.5m7-1.5h3m-1.5-1.5L20 12l-1.5 1.5" />
+              </g>
+              <text class="node-title" x="41" y="23">ISP</text>
+              <text class="node-sub" x="41" y="39">шлюз / NAT</text>
+              <text class="node-ip" x="60" y="53">.1.1 · .2.1</text>
             </g>
             <g class="node" data-device="br-rtr" transform="translate(670 214)" role="button" tabindex="0" aria-label="BR-RTR, router">
               <rect class="node-box" width="120" height="60" />
-              <circle class="node-icon" cx="20" cy="21" r="10" />
-              <text class="node-title" x="69" y="23">BR-RTR</text>
-              <text class="node-sub" x="69" y="39">EcoRouter · BR</text>
-              <text class="node-ip" x="60" y="53">172.16.2.2 · te0/te1</text>
+              <g class="device-icon router-icon" transform="translate(8 17)">
+                <rect class="icon-shell" x="1" y="6" width="22" height="13" rx="4" />
+                <path class="icon-detail" d="M6 3V1m0 0L4 3m2-2 2 2m9 0V1m0 0-2 2m2-2 2 2m-13 9h3m-1.5-1.5L11 12l-1.5 1.5m7-1.5h3m-1.5-1.5L20 12l-1.5 1.5" />
+              </g>
+              <text class="node-title" x="41" y="23">BR-RTR</text>
+              <text class="node-sub" x="41" y="39">EcoRouter · BR</text>
+              <text class="node-ip" x="60" y="53">172.16.2.2 · te0</text>
             </g>
             <g class="node" data-device="br-fw" transform="translate(792 335)" role="button" tabindex="0" aria-label="BR-FW firewall">
               <rect class="node-box" width="120" height="60" />
-              <circle class="node-icon" cx="20" cy="21" r="10" />
-              <text class="node-title" x="69" y="23">BR-FW</text>
-              <text class="node-sub" x="69" y="39">Ideco · OSPF</text>
+              <g class="device-icon firewall-icon" transform="translate(8 16)">
+                <path class="icon-shell" d="M12 1 22 5v7c0 6-4 10-10 13C6 22 2 18 2 12V5z" />
+                <path class="icon-detail" d="M7 9h10M7 13h3m4 0h3m-10 4h3m4 0h3" />
+              </g>
+              <text class="node-title" x="41" y="23">BR-FW</text>
+              <text class="node-sub" x="41" y="39">Ideco · OSPF</text>
               <text class="node-ip" x="60" y="53">WAN .30.2 · LAN .40.1</text>
             </g>
             <g class="node" data-device="br-srv" transform="translate(792 463)" role="button" tabindex="0" aria-label="BR-SRV, 172.16.40.2">
               <rect class="node-box" width="120" height="60" />
-              <circle class="node-icon" cx="20" cy="21" r="10" />
-              <text class="node-title" x="69" y="23">BR-SRV</text>
-              <text class="node-sub" x="69" y="39">Ansible · Docker</text>
+              <g class="device-icon server-icon" transform="translate(9 15)">
+                <rect class="icon-shell" x="3" y="1" width="18" height="25" rx="3" />
+                <path class="icon-detail" d="M7 7h10M7 13h10M7 19h6" />
+                <circle class="icon-light" cx="17" cy="19" r="1.2" />
+              </g>
+              <text class="node-title" x="41" y="23">BR-SRV</text>
+              <text class="node-sub" x="41" y="39">Ansible · Docker</text>
               <text class="node-ip" x="60" y="53">172.16.40.2</text>
             </g>
           </svg>
@@ -282,7 +328,7 @@
         </div>
       </aside>
     </section>
-    <p class="note">Команды требуют проверки под конкретную версию ОС и оборудования. Пароли и ключи в скачиваемых конфигурациях оставлены как заполнители.</p>
+    <p class="note">Сверяйте значения с таблицами вашего варианта и версией ОС/оборудования. Значения из задания и заполнители явно отмечены; шаги веб-интерфейса не выдаются за CLI-команды.</p>
   </main>
   <div class="toast" id="toast" role="status"></div>
 
@@ -658,46 +704,877 @@ mkdir -p /etc/ansible
       }
     };
 
-    const modules = [
-      { id: 1, title: "Базовая сеть", subtitle: "Интерфейсы · VLAN · адреса", description: "Подключения устройств, адресация, VLAN и базовая связность." },
-      { id: 2, title: "GRE и маршрутизация", subtitle: "GRE · OSPF · филиал", description: "Туннель между роутерами, OSPF area 0 и маршрутизация через BR-FW." },
-      { id: 3, title: "Сервисы", subtitle: "DNS · DHCP · NFS · узлы", description: "DNS, DHCP, NTP, NFS и сервисные настройки серверов и клиентов." }
+    const assignments = [
+      {
+        id: "1", title: "Задание 1", subtitle: "Сетевая инфраструктура",
+        points: [
+          ["1.1", "Имена и IPv4", "FQDN, адресация и маски; отчёт: таблица 2."],
+          ["1.2", "Интернет на ISP", "Внешний DHCP, маршруты и NAT провайдера."],
+          ["1.3", "Локальные учётные записи", "sshuser на серверах и net_admin на роутерах."],
+          ["1.4", "VLAN и коммутация", "VLAN 100/200/999 и trunk; зафиксируйте коммутацию в отчёте."],
+          ["1.5", "Безопасный SSH", "Порт 2027, только sshuser, баннер и лимит попыток."],
+          ["1.6", "GRE-туннель", "Туннель HQ-RTR ↔ BR-RTR с /30; внесите параметры в отчёт."],
+          ["1.7", "OSPF", "Динамическая маршрутизация и MD5; зафиксируйте настройку в отчёте."],
+          ["1.8", "NAT офисов", "Динамический NAT на HQ-RTR и BR-RTR."],
+          ["1.9", "DHCP для HQ-CLI", "Пул, шлюз и DNS; зафиксируйте параметры в отчёте."],
+          ["1.10", "DNS офисов", "Записи прямого и обратного разрешения на HQ-SRV."],
+          ["1.11", "Часовой пояс", "Единый часовой пояс на всех устройствах."]
+        ]
+      },
+      {
+        id: "2", title: "Задание 2", subtitle: "Сетевое администрирование",
+        points: [
+          ["2.1", "Samba AD и пользователи", "Ввод HQ-CLI в домен, группа hq, парольная политика и sudo."],
+          ["2.2", "RAID 0 на HQ-SRV", "md0 из двух дисков, ext4 и автомонтирование в /raid."],
+          ["2.3", "NFS", "Экспорт /raid/nfs, автомонтирование и параметры для отчёта."],
+          ["2.4", "Chrony / NTP", "ISP как stratum 5 и клиенты времени."],
+          ["2.5", "Ansible inventory", "Инвентарь четырёх узлов и проверка ping/pong."],
+          ["2.6", "Docker testapp", "Загрузка образов и запуск compose на BR-SRV."],
+          ["2.7", "Веб-сервер HQ", "Apache, MariaDB, база webdb, импорт и запись параметров в отчёт."],
+          ["2.8", "Проброс портов", "Внешний 8080 и SSH 2027 на обоих маршрутизаторах."],
+          ["2.9", "Яндекс Браузер", "Установите браузер на HQ-CLI и отметьте установку в отчёте."]
+        ]
+      },
+      {
+        id: "3", title: "Задание 3", subtitle: "Эксплуатация инфраструктуры",
+        points: [
+          ["3.1", "Импорт пользователей", "Импорт users.csv в домен и проверка входа."],
+          ["3.2", "Reverse proxy", "Маршрутизация web и docker по доменным именам."],
+          ["3.3", "Web-аутентификация", "HTTP Basic для web.au-team.irpo."],
+          ["3.4", "Центр сертификации", "CA, сертификаты серверов и доверие HQ-CLI."],
+          ["3.5", "Мониторинг atop", "Сбор метрик сервера с интервалом 7 минут."],
+          ["3.6", "Печать CUPS", "PDF-принтер на HQ-SRV и подключение на HQ-CLI."],
+          ["3.7", "Инвентаризация Ansible", "Сбор hostname/IP в отчёты PC-INFO."],
+          ["3.8", "Защита SSH fail2ban", "Бан после трёх ошибок на одну минуту."],
+          ["3.9", "Резервное копирование", "Бэкап /etc HQ-SRV на хранилище HQ-CLI."]
+        ]
+      }
     ];
-    let activeModule = 1;
+    const pointCommands = {
+      "1.1": {
+        isp: { source: "ISP · ALT Linux", text: `hostnamectl set-hostname isp.au-team.irpo
+for iface in ens19 ens20 ens21; do mkdir -p "/etc/net/ifaces/$iface"; done
+cat > /etc/net/ifaces/ens19/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=dhcp
+CONFIG_IPV4=yes
+EOF
+for iface in ens20 ens21; do
+  cat > "/etc/net/ifaces/$iface/options" <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=static
+CONFIG_IPV4=yes
+EOF
+done
+echo "172.16.1.1/28" > /etc/net/ifaces/ens20/ipv4address
+echo "172.16.2.1/28" > /etc/net/ifaces/ens21/ipv4address
+systemctl restart network
+ip -br a` },
+        "hq-rtr": { source: "HQ-RTR · EcoRouter", text: `enable
+configure terminal
+hostname hq-rtr.au-team.irpo
+interface isp
+ ip address 172.16.1.2/28
+ exit
+port te0
+ service-instance te0/isp
+  encapsulation untagged
+  exit
+ exit
+interface isp
+ connect port te0 service-instance te0/isp
+ exit
+interface vl100
+ ip address 172.16.100.1/27
+ exit
+interface vl200
+ ip address 172.16.200.1/28
+ exit
+interface vl999
+ ip address 172.16.99.1/29
+ exit
+end
+write memory` },
+        "br-rtr": { source: "BR-RTR · EcoRouter", text: `enable
+configure terminal
+hostname br-rtr.au-team.irpo
+interface isp
+ ip address 172.16.2.2/28
+ exit
+port te0
+ service-instance te0/isp
+  encapsulation untagged
+  exit
+ exit
+interface isp
+ connect port te0 service-instance te0/isp
+ exit
+interface fw
+ ip address 172.16.30.1/30
+ exit
+port te1
+ service-instance te1/fw
+  encapsulation untagged
+  exit
+ exit
+interface fw
+ connect port te1 service-instance te1/fw
+ exit
+end
+write memory` },
+        "br-fw": { source: "BR-FW · Ideco Web UI", text: `В веб-интерфейсе Ideco задайте:
+Имя: br-fw.au-team.irpo
+WAN: 172.16.30.2/30, шлюз 172.16.30.1
+LAN: 172.16.40.1/28
+DNS: 172.16.100.2
+Минимальная сеть между BR-RTR и BR-FW — /30.` },
+        "hq-srv": { source: "HQ-SRV · ALT Linux", text: `hostnamectl set-hostname hq-srv.au-team.irpo
+mkdir -p /etc/net/ifaces/ens19
+cat > /etc/net/ifaces/ens19/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=static
+CONFIG_IPV4=yes
+EOF
+echo "172.16.100.2/27" > /etc/net/ifaces/ens19/ipv4address
+echo "default via 172.16.100.1" > /etc/net/ifaces/ens19/ipv4route
+cat > /etc/net/ifaces/ens19/resolv.conf <<'EOF'
+search au-team.irpo
+nameserver 172.16.100.2
+EOF
+systemctl restart network` },
+        "hq-cli": { source: "HQ-CLI · ALT Linux", text: `hostnamectl set-hostname hq-cli.au-team.irpo
+mkdir -p /etc/net/ifaces/ens19
+cat > /etc/net/ifaces/ens19/options <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=dhcp
+CONFIG_IPV4=yes
+EOF
+systemctl restart network
+ip -br a` },
+        "br-srv": { source: "BR-SRV · ALT Linux", text: `hostnamectl set-hostname br-srv.au-team.irpo
+IFACE=ens18
+mkdir -p "/etc/net/ifaces/$IFACE"
+cat > "/etc/net/ifaces/$IFACE/options" <<'EOF'
+TYPE=eth
+DISABLED=no
+NM_CONTROLLED=no
+BOOTPROTO=static
+CONFIG_IPV4=yes
+EOF
+echo "172.16.40.2/28" > "/etc/net/ifaces/$IFACE/ipv4address"
+echo "default via 172.16.40.1" > "/etc/net/ifaces/$IFACE/ipv4route"
+cat > "/etc/net/ifaces/$IFACE/resolv.conf" <<'EOF'
+search au-team.irpo
+nameserver 172.16.100.2
+EOF
+systemctl restart network` }
+      },
+      "1.2": {
+        isp: { source: "ISP · интернет и NAT", text: `# ens19 — DHCP/магистраль; ens20 — HQ; ens21 — BR
+systemctl restart network
+ip route
+echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-forward.conf
+sysctl -p /etc/sysctl.d/99-forward.conf
+apt-get update && apt-get install -y iptables
+iptables -t nat -A POSTROUTING -o ens19 -j MASQUERADE
+iptables -A FORWARD -i ens20 -o ens19 -j ACCEPT
+iptables -A FORWARD -i ens21 -o ens19 -j ACCEPT
+iptables -A FORWARD -i ens19 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+iptables-save > /etc/sysconfig/iptables
+systemctl enable --now iptables` },
+        "hq-rtr": { source: "HQ-RTR · маршрут к ISP", text: `enable
+configure terminal
+ip route 0.0.0.0/0 172.16.1.1
+end
+write memory
+show ip route` },
+        "br-rtr": { source: "BR-RTR · маршрут к ISP", text: `enable
+configure terminal
+ip route 0.0.0.0/0 172.16.2.1
+end
+write memory
+show ip route` }
+      },
+      "1.3": {
+        "hq-srv": { source: "HQ-SRV · sshuser", text: `useradd -m -u 2027 sshuser
+passwd sshuser
+usermod -aG wheel sshuser
+printf '%s\\n' 'sshuser ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/sshuser
+chmod 440 /etc/sudoers.d/sshuser
+visudo -cf /etc/sudoers.d/sshuser` },
+        "br-srv": { source: "BR-SRV · sshuser", text: `useradd -m -u 2027 sshuser
+passwd sshuser
+usermod -aG wheel sshuser
+printf '%s\\n' 'sshuser ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/sshuser
+chmod 440 /etc/sudoers.d/sshuser
+visudo -cf /etc/sudoers.d/sshuser` },
+        "hq-rtr": { source: "HQ-RTR · net_admin", text: `enable
+configure terminal
+username net_admin
+ password P@ssw0rd
+ role admin
+ exit
+end
+write memory` },
+        "br-rtr": { source: "BR-RTR · net_admin", text: `enable
+configure terminal
+username net_admin
+ password P@ssw0rd
+ role admin
+ exit
+end
+write memory` }
+      },
+      "1.4": {
+        "hq-sw": { source: "HQ-SW · коммутация", text: `Настройте на HQ-SW согласно CLI вашей модели:
+VLAN 100 — HQ-SRV
+VLAN 200 — HQ-CLI
+VLAN 999 — управление
+Порт к HQ-SRV: access/untagged VLAN 100
+Порт к HQ-CLI: access/untagged VLAN 200
+Uplink к HQ-RTR te1: trunk VLAN 100,200,999` },
+        "hq-rtr": { source: "HQ-RTR · trunk и VLAN интерфейсы", text: `enable
+configure terminal
+port te1
+ service-instance te1/vl100
+  encapsulation dot1q 100 exact
+  rewrite pop 1
+  exit
+ service-instance te1/vl200
+  encapsulation dot1q 200 exact
+  rewrite pop 1
+  exit
+ service-instance te1/vl999
+  encapsulation dot1q 999 exact
+  rewrite pop 1
+ exit
+interface vl100
+ connect port te1 service-instance te1/vl100
+ exit
+interface vl200
+ connect port te1 service-instance te1/vl200
+ exit
+interface vl999
+ connect port te1 service-instance te1/vl999
+ exit
+end
+write memory` }
+      },
+      "1.5": {
+        "hq-srv": { source: "HQ-SRV · sshd", text: `# Отредактируйте /etc/openssh/sshd_config:
+Port 2027
+AllowUsers sshuser
+MaxAuthTries 2
+Banner /etc/openssh/banner
+echo "Authorized access only" > /etc/openssh/banner
+sshd -t && systemctl restart sshd
+ss -tlnp | grep 2027` },
+        "br-srv": { source: "BR-SRV · sshd", text: `# Отредактируйте /etc/openssh/sshd_config:
+Port 2027
+AllowUsers sshuser
+MaxAuthTries 2
+Banner /etc/openssh/banner
+echo "Authorized access only" > /etc/openssh/banner
+sshd -t && systemctl restart sshd
+ss -tlnp | grep 2027` }
+      },
+      "1.6": {
+        "hq-rtr": { source: "HQ-RTR · GRE", text: `enable
+configure terminal
+interface tunnel.0
+ ip address 10.10.10.1/30
+ ip mtu 1400
+ ip tunnel 172.16.1.2 172.16.2.2 mode gre
+ exit
+end
+write memory
+show ip interface brief` },
+        "br-rtr": { source: "BR-RTR · GRE", text: `enable
+configure terminal
+interface tunnel.0
+ ip address 10.10.10.2/30
+ ip mtu 1400
+ ip tunnel 172.16.2.2 172.16.1.2 mode gre
+ exit
+end
+write memory
+show ip interface brief` }
+      },
+      "1.7": {
+        "hq-rtr": { source: "HQ-RTR · OSPF", text: `enable
+configure terminal
+interface tunnel.0
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 P@ssw0rd
+ exit
+router ospf 1
+ passive-interface default
+ no passive-interface tunnel.0
+ network 10.10.10.0/30 area 0
+ network 172.16.100.0/27 area 0
+ network 172.16.200.0/28 area 0
+ network 172.16.99.0/29 area 0
+ exit
+end
+write memory
+# Ключ MD5 по заданию: P@ssw0rd
+show ip ospf neighbor
+show ip route` },
+        "br-rtr": { source: "BR-RTR · OSPF", text: `enable
+configure terminal
+interface tunnel.0
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 P@ssw0rd
+ exit
+interface fw
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 P@ssw0rd
+ exit
+router ospf 1
+ passive-interface default
+ no passive-interface tunnel.0
+ no passive-interface fw
+ network 10.10.10.0/30 area 0
+ network 172.16.30.0/30 area 0
+ exit
+end
+write memory
+# На BR-RTR интерфейс fw включён в OSPF для соседства с BR-FW.
+show ip ospf neighbor
+show ip route` },
+        "br-fw": { source: "BR-FW · OSPF Web UI", text: `В Ideco включите OSPF только на WAN-интерфейсе к BR-RTR:
+WAN 172.16.30.2/30, area 0
+Объявить сеть BR-SRV 172.16.40.0/28 в area 0
+Разрешить OSPF (IP protocol 89) в локальной политике
+
+Важно: чтобы BR-RTR и BR-FW образовали соседство, OSPF также должен быть включён на интерфейсе fw BR-RTR. Это требуется топологией и исходным network_setup.txt; проверьте трактовку ограничения задания перед включением.` }
+      },
+      "1.8": {
+        "hq-rtr": { source: "HQ-RTR · source NAT", text: `enable
+configure terminal
+interface isp
+ ip nat outside
+ exit
+interface vl100
+ ip nat inside
+ exit
+interface vl200
+ ip nat inside
+ exit
+interface vl999
+ ip nat inside
+ exit
+ip nat pool HQ 172.16.99.1-172.16.200.254
+ip nat source dynamic inside-to-outside pool HQ overload 172.16.1.2
+end
+write memory
+show ip nat translations` },
+        "br-rtr": { source: "BR-RTR · source NAT", text: `enable
+configure terminal
+interface isp
+ ip nat outside
+ exit
+interface fw
+ ip nat inside
+ exit
+ip nat pool BR 172.16.30.1-172.16.40.14
+ip nat source dynamic inside-to-outside pool BR overload 172.16.2.2
+end
+write memory
+show ip nat translations` }
+      },
+      "1.9": {
+        "hq-rtr": { source: "HQ-RTR · DHCP server", text: `enable
+configure terminal
+ip pool hq-cli
+ range 172.16.200.2-172.16.200.14
+ exit
+dhcp-server 1
+ pool hq-cli 1
+ mask 255.255.255.240
+ gateway 172.16.200.1
+ dns 172.16.100.2
+ domain-name au-team.irpo
+ exit
+interface vl200
+ dhcp-server 1
+ exit
+end
+write memory
+# 172.16.200.1 (шлюз) исключён из пула.` },
+        "hq-cli": { source: "HQ-CLI · DHCP client", text: `# Проверьте /etc/net/ifaces/ens19/options:
+BOOTPROTO=dhcp
+CONFIG_IPV4=yes
+systemctl restart network
+ip -br a
+ip route
+cat /etc/resolv.conf
+host hq-srv.au-team.irpo` }
+      },
+      "1.10": {
+        "hq-srv": { source: "HQ-SRV · dnsmasq", text: `apt-get update && apt-get install -y dnsmasq
+cp -n /etc/dnsmasq.conf /etc/dnsmasq.conf.bak
+cat > /etc/dnsmasq.conf <<'EOF'
+no-resolv
+server=77.88.8.7
+server=77.88.8.3
+domain=au-team.irpo
+local=/au-team.irpo/
+listen-address=127.0.0.1,172.16.100.2
+bind-dynamic
+address=/hq-rtr.au-team.irpo/172.16.100.1
+address=/br-rtr.au-team.irpo/172.16.30.1
+address=/br-fw.au-team.irpo/172.16.30.2
+address=/hq-cli.au-team.irpo/172.16.200.2
+address=/docker.au-team.irpo/172.16.1.1
+address=/web.au-team.irpo/172.16.2.1
+address=/isp.au-team.irpo/172.16.1.1
+host-record=hq-srv.au-team.irpo,172.16.100.2
+host-record=br-srv.au-team.irpo,172.16.40.2
+EOF
+systemctl enable --now dnsmasq
+systemctl restart dnsmasq
+host hq-rtr.au-team.irpo
+host 172.16.100.2
+# Дополните A/PTR записями точно по таблице 3 задания.` }
+      },
+      "1.11": {
+        isp: { source: "ISP · часовой пояс", text: `timedatectl set-timezone Asia/Magadan
+timedatectl status` },
+        "hq-srv": { source: "HQ-SRV · часовой пояс", text: `timedatectl set-timezone Asia/Magadan
+timedatectl status` },
+        "hq-cli": { source: "HQ-CLI · часовой пояс", text: `timedatectl set-timezone Asia/Magadan
+timedatectl status` },
+        "br-srv": { source: "BR-SRV · часовой пояс", text: `timedatectl set-timezone Asia/Magadan
+timedatectl status` },
+        "hq-rtr": { source: "HQ-RTR · часовой пояс", text: `enable
+configure terminal
+ntp timezone utc+11
+end
+write memory` },
+        "br-rtr": { source: "BR-RTR · часовой пояс", text: `enable
+configure terminal
+ntp timezone utc+11
+end
+write memory` },
+        "br-fw": { source: "BR-FW · часовой пояс", text: `В веб-интерфейсе Ideco задайте часовой пояс согласно месту проведения экзамена (например, Asia/Magadan).` }
+      },
+      "2.1": {
+        "br-srv": { source: "BR-SRV · Samba AD DC", text: `# Проверить состояние контроллера и настроить парольную политику
+samba-tool domain info 127.0.0.1
+samba-tool domain passwordsettings set --min-pwd-length=8 --account-lockout-threshold=5
+for i in 1 2 3 4 5; do
+  samba-tool user create "hquser$i" '<ПАРОЛЬ_ДЛИНА_НЕ_МЕНЬШЕ_8>' --must-change-at-next-login=no
+done
+samba-tool group add hq
+samba-tool group addmembers hq hquser1,hquser2,hquser3,hquser4,hquser5
+samba-tool group show hq
+# После ввода HQ-CLI в домен назначьте права входа группе hq.` },
+        "hq-cli": { source: "HQ-CLI · ввод в домен и sudo", text: `# Настройте DNS на HQ-SRV (172.16.100.2), затем присоедините машину:
+system-auth write ad AU-TEAM.IRPO cli AU-TEAM administrator '<ПАРОЛЬ_ADMINISTRATOR>'
+# Альтернатива для системы с realmd: realm join --user=administrator AU-TEAM.IRPO
+# Примените доменные настройки и перезагрузите систему.
+# Ограниченный sudo для группы hq:
+cat > /etc/sudoers.d/hq <<'EOF'
+%hq@au-team.irpo ALL=(root) /bin/cat, /bin/grep, /usr/bin/id
+EOF
+chmod 440 /etc/sudoers.d/hq
+visudo -cf /etc/sudoers.d/hq
+# Проверьте вход пользователем hquser1 и sudo -l.` }
+      },
+      "2.2": {
+        "hq-srv": { source: "HQ-SRV · mdadm RAID 0", text: `lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+apt-get update && apt-get install -y mdadm parted e2fsprogs
+# Убедитесь, что /dev/vdb и /dev/vdc — нужные пустые диски!
+mdadm --create --verbose /dev/md0 --level=0 --raid-devices=2 /dev/vdb /dev/vdc
+mdadm --detail --scan | tee /etc/mdadm.conf
+parted -s /dev/md0 mklabel gpt mkpart primary ext4 1MiB 100%
+partprobe /dev/md0
+mkfs.ext4 -F /dev/md0p1
+mkdir -p /raid
+UUID=$(blkid -s UUID -o value /dev/md0p1)
+echo "UUID=$UUID /raid ext4 defaults,nofail 0 0" >> /etc/fstab
+mount -a
+df -h /raid` }
+      },
+      "2.3": {
+        "hq-srv": { source: "HQ-SRV · NFS server", text: `apt-get update && apt-get install -y nfs-server nfs-utils
+mkdir -p /raid/nfs
+chmod 777 /raid/nfs
+echo "/raid/nfs 172.16.200.0/28(rw,sync,no_subtree_check)" >> /etc/exports
+exportfs -ra
+systemctl enable --now nfs-server
+exportfs -v` },
+        "hq-cli": { source: "HQ-CLI · NFS automount", text: `apt-get update && apt-get install -y nfs-clients
+mkdir -p /mnt/nfs
+echo "172.16.100.2:/raid/nfs /mnt/nfs nfs defaults,_netdev,x-systemd.automount 0 0" >> /etc/fstab
+systemctl daemon-reload
+systemctl enable --now mnt-nfs.automount
+mount /mnt/nfs
+df -h /mnt/nfs` }
+      },
+      "2.4": {
+        isp: { source: "ISP · Chrony stratum 5", text: `apt-get update && apt-get install -y chrony
+cat > /etc/chrony.conf <<'EOF'
+pool 0.pool.ntp.org iburst
+pool 1.pool.ntp.org iburst
+local stratum 5
+allow 172.16.0.0/16
+EOF
+systemctl enable --now chronyd
+systemctl restart chronyd
+chronyc sources
+chronyc tracking` },
+        "hq-srv": { source: "HQ-SRV · NTP client", text: `cat > /etc/chrony.conf <<'EOF'
+server 172.16.1.1 iburst prefer
+EOF
+systemctl enable --now chronyd
+systemctl restart chronyd
+chronyc sources` },
+        "hq-cli": { source: "HQ-CLI · NTP client", text: `cat > /etc/chrony.conf <<'EOF'
+server 172.16.1.1 iburst prefer
+EOF
+systemctl enable --now chronyd
+systemctl restart chronyd
+chronyc sources` },
+        "br-rtr": { source: "BR-RTR · NTP client", text: `enable
+configure terminal
+ntp server 172.16.2.1
+end
+write memory
+show ntp status` },
+        "br-srv": { source: "BR-SRV · NTP client", text: `apt-get update && apt-get install -y chrony
+cat > /etc/chrony.conf <<'EOF'
+server 172.16.2.1 iburst prefer
+EOF
+systemctl enable --now chronyd
+systemctl restart chronyd
+chronyc sources` }
+      },
+      "2.5": {
+        "br-srv": { source: "BR-SRV · Ansible inventory", text: `apt-get update
+apt-get install -y ansible sshpass python3-module-pip
+mkdir -p /etc/ansible
+cat > /etc/ansible/ansible.cfg <<'EOF'
+[defaults]
+inventory = /etc/ansible/hosts
+host_key_checking = False
+interpreter_python = auto_silent
+EOF
+cat > /etc/ansible/hosts <<'EOF'
+[linux]
+HQ-SRV ansible_host=172.16.100.2 ansible_user=sshuser ansible_port=2027
+HQ-CLI ansible_host=172.16.200.2 ansible_user=sshuser ansible_port=2027
+
+[routers]
+HQ-RTR ansible_host=172.16.1.2 ansible_user=net_admin ansible_connection=ansible.netcommon.network_cli
+BR-RTR ansible_host=172.16.2.2 ansible_user=net_admin ansible_connection=ansible.netcommon.network_cli
+EOF
+chmod 600 /etc/ansible/hosts
+ansible-galaxy collection install ansible.netcommon
+ansible linux -m ping --ask-pass
+# Для EcoRouter задайте поддерживаемый ansible_network_os plugin и privilege escalation по документации вендора.
+# Проверьте все узлы: ansible all -m ping --ask-pass` }
+      },
+      "2.6": {
+        "br-srv": { source: "BR-SRV · Docker testapp", text: `mkdir -p /mnt/additional
+mount /dev/sr0 /mnt/additional
+apt-get update && apt-get install -y docker-engine docker-compose
+systemctl enable --now docker
+docker load -i /mnt/additional/docker/site_latest.tar
+docker load -i /mnt/additional/docker/mariadb_latest.tar
+mkdir -p /opt/testapp
+cp /mnt/additional/docker/compose.yaml /opt/testapp/compose.yaml
+cd /opt/testapp
+docker compose config
+docker compose up -d
+docker ps
+curl -I http://127.0.0.1:8080` }
+      },
+      "2.7": {
+        "hq-srv": { source: "HQ-SRV · Apache + MariaDB", text: `apt-get update
+apt-get install -y apache2 apache2-mod_php8.2 php8.2 php8.2-mysqli mariadb-server
+mkdir -p /mnt/additional
+mount /dev/sr0 /mnt/additional
+systemctl enable --now httpd2 mysqld
+mariadb -e "CREATE DATABASE IF NOT EXISTS webdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mariadb -e "CREATE USER IF NOT EXISTS 'web'@'localhost' IDENTIFIED BY 'P@ssw0rd';"
+mariadb -e "GRANT ALL PRIVILEGES ON webdb.* TO 'web'@'localhost'; FLUSH PRIVILEGES;"
+if file /mnt/additional/web/dump.sql | grep -qi "UTF-16"; then
+  iconv -f UTF-16LE -t UTF-8 /mnt/additional/web/dump.sql -o /tmp/dump.sql
+else
+  cp /mnt/additional/web/dump.sql /tmp/dump.sql
+fi
+mariadb webdb < /tmp/dump.sql
+cp /mnt/additional/web/index.php /var/www/html/index.php
+cp /mnt/additional/web/logo.png /var/www/html/logo.png
+rm -f /var/www/html/index.html
+chown -R apache2:apache2 /var/www/html
+systemctl restart mysqld httpd2
+curl -I http://127.0.0.1/` }
+      },
+      "2.8": {
+        "hq-rtr": { source: "HQ-RTR · static NAT", text: `enable
+configure terminal
+ip nat source static tcp 172.16.100.2 80 172.16.1.2 8080
+ip nat source static tcp 172.16.100.2 2027 172.16.1.2 2027
+end
+write memory
+show ip nat translations` },
+        "br-rtr": { source: "BR-RTR · static NAT", text: `enable
+configure terminal
+ip nat source static tcp 172.16.40.2 8080 172.16.2.2 8080
+ip nat source static tcp 172.16.40.2 2027 172.16.2.2 2027
+end
+write memory
+show ip nat translations` }
+      },
+      "2.9": {
+        "hq-cli": { source: "HQ-CLI · Яндекс Браузер", text: `# Установите из доступного репозитория или скачайте RPM с официального сайта.
+apt-get update
+apt-get install -y yandex-browser-stable
+yandex-browser-stable --version
+# Если пакет недоступен: apt-get install -y ./yandex-browser-*.rpm` }
+      },
+      "3.1": {
+        "br-srv": { source: "BR-SRV · импорт users.csv", text: `mkdir -p /mnt/additional
+mount /dev/sr0 /mnt/additional
+find /mnt/additional -maxdepth 2 -name import.sh -o -name users.csv
+cd /mnt/additional
+bash ./import.sh ./users.csv
+samba-tool user list
+# При несовпадении аргументов используйте справку: bash ./import.sh --help` },
+        "hq-cli": { source: "HQ-CLI · проверка доменного входа", text: `# Убедитесь, что HQ-CLI введён в au-team.irpo и DNS указывает на HQ-SRV.
+getent passwd '<импортированный_пользователь>'
+id '<импортированный_пользователь>'
+# Проверьте вход через экран авторизации.` }
+      },
+      "3.2": {
+        isp: { source: "ISP · Nginx reverse proxy", text: `apt-get update && apt-get install -y nginx
+# Если маршруты в эти офисные сети отсутствуют, добавьте их через соответствующий роутер:
+ip route add 172.16.100.0/27 via 172.16.1.2
+ip route add 172.16.40.0/28 via 172.16.2.2
+cat > /etc/nginx/conf.d/au-team-proxy.conf <<'EOF'
+server {
+    listen 80;
+    server_name web.au-team.irpo;
+    location / { proxy_pass http://172.16.100.2:80; }
+}
+server {
+    listen 80;
+    server_name docker.au-team.irpo;
+    location / { proxy_pass http://172.16.40.2:8080; }
+}
+EOF
+nginx -t
+systemctl enable --now nginx
+systemctl reload nginx
+# Разрешите входящие TCP/80 (и позже TCP/443) на ISP.
+# DNS по таблице 3: web.au-team.irpo -> 172.16.2.1,
+# docker.au-team.irpo -> 172.16.1.1.` }
+      },
+      "3.3": {
+        isp: { source: "ISP · HTTP Basic Auth", text: `apt-get install -y apache2-utils
+htpasswd -c -B /etc/nginx/.htpasswd WEB
+# Введите пароль P@ssw0rd по запросу.
+# В server web.au-team.irpo добавьте:
+auth_basic "Restricted";
+auth_basic_user_file /etc/nginx/.htpasswd;
+# После правки:
+nginx -t && systemctl reload nginx` }
+      },
+      "3.4": {
+        "hq-srv": { source: "HQ-SRV · CA / OpenSSL", text: `# Пример CA на OpenSSL; российские алгоритмы требуют установленного GOST-провайдера.
+mkdir -p /root/ca /etc/ssl/au-team
+cd /root/ca
+openssl genrsa -out au-team-ca.key 4096
+openssl req -x509 -new -key au-team-ca.key -sha256 -days 30 -out au-team-ca.crt \\
+  -subj "/CN=AU-Team Root CA"
+openssl req -new -newkey rsa:2048 -nodes -keyout web.key -out web.csr \\
+  -subj "/CN=web.au-team.irpo" -addext "subjectAltName=DNS:web.au-team.irpo"
+printf 'subjectAltName=DNS:web.au-team.irpo\\nextendedKeyUsage=serverAuth\\n' > web.ext
+openssl x509 -req -in web.csr -CA au-team-ca.crt -CAkey au-team-ca.key \\
+  -CAcreateserial -out web.crt -days 30 -sha256 -extfile web.ext
+openssl req -new -newkey rsa:2048 -nodes -keyout docker.key -out docker.csr \\
+  -subj "/CN=docker.au-team.irpo" -addext "subjectAltName=DNS:docker.au-team.irpo"
+printf 'subjectAltName=DNS:docker.au-team.irpo\\nextendedKeyUsage=serverAuth\\n' > docker.ext
+openssl x509 -req -in docker.csr -CA au-team-ca.crt -CAkey au-team-ca.key \\
+  -CAcreateserial -out docker.crt -days 30 -sha256 -extfile docker.ext
+cp au-team-ca.crt /etc/ssl/au-team/
+# Передайте сертификаты и ключи на ISP для TLS reverse proxy.` },
+        "hq-cli": { source: "HQ-CLI · доверие CA", text: `# Скопируйте сертификат CA с HQ-SRV на клиент и установите доверенным:
+install -m 0644 au-team-ca.crt /etc/pki/ca-trust/source/anchors/au-team-ca.crt
+update-ca-trust
+# Проверьте цепочку:
+openssl s_client -connect web.au-team.irpo:443 -servername web.au-team.irpo` },
+        isp: { source: "ISP · TLS reverse proxy", text: `# Установите web.crt/web.key и docker.crt/docker.key в /etc/ssl/au-team/
+# и настройте два server-блока Nginx:
+server {
+    listen 443 ssl;
+    server_name web.au-team.irpo;
+    ssl_certificate /etc/ssl/au-team/web.crt;
+    ssl_certificate_key /etc/ssl/au-team/web.key;
+    location / { proxy_pass http://172.16.100.2:80; }
+}
+server {
+    listen 443 ssl;
+    server_name docker.au-team.irpo;
+    ssl_certificate /etc/ssl/au-team/docker.crt;
+    ssl_certificate_key /etc/ssl/au-team/docker.key;
+    location / { proxy_pass http://172.16.40.2:8080; }
+}
+nginx -t && systemctl reload nginx
+# Откройте https://web.au-team.irpo и https://docker.au-team.irpo на HQ-CLI.` }
+      },
+      "3.5": {
+        "hq-srv": { source: "HQ-SRV · atop", text: `apt-get update && apt-get install -y atop
+# Настройте интервал сбора 420 секунд в конфигурации atop для вашей версии ALT Linux.
+# Проверьте параметры службы перед перезапуском:
+systemctl cat atop
+systemctl enable --now atop
+systemctl restart atop
+systemctl status atop
+ls -l /var/log/atop/` }
+      },
+      "3.6": {
+        "hq-srv": { source: "HQ-SRV · CUPS PDF", text: `apt-get update && apt-get install -y cups cups-pdf
+systemctl enable --now cups
+lpstat -t
+# В CUPS Web UI (http://localhost:631) опубликуйте PDF-принтер
+# и разрешите доступ из клиентской сети.` },
+        "hq-cli": { source: "HQ-CLI · принтер по умолчанию", text: `apt-get update && apt-get install -y cups
+# Добавьте принтер HQ-SRV из графического интерфейса либо:
+lpadmin -p PDF -E -v ipp://172.16.100.2:631/printers/PDF
+lpoptions -d PDF
+lpstat -d` }
+      },
+      "3.7": {
+        "br-srv": { source: "BR-SRV · Ansible инвентаризация", text: `mkdir -p /etc/ansible/PC-INFO
+cat > /etc/ansible/inventory.yml <<'EOF'
+all:
+  children:
+    linux:
+      hosts:
+        HQ-SRV:
+          ansible_host: 172.16.100.2
+        HQ-CLI:
+          ansible_host: 172.16.200.2
+EOF
+cat > /etc/ansible/pc-info.yml <<'EOF'
+- hosts: linux
+  gather_facts: true
+  tasks:
+    - name: Save hostname and IPv4 address
+      ansible.builtin.copy:
+        content: |
+          hostname: "{{ ansible_hostname }}"
+          ip_address: "{{ ansible_default_ipv4.address }}"
+        dest: "/etc/ansible/PC-INFO/{{ inventory_hostname }}.yml"
+      delegate_to: localhost
+      become: false
+EOF
+ansible-playbook -i /etc/ansible/inventory.yml /etc/ansible/pc-info.yml
+ls -l /etc/ansible/PC-INFO` }
+      },
+      "3.8": {
+        "hq-srv": { source: "HQ-SRV · fail2ban", text: `apt-get update && apt-get install -y fail2ban
+cat > /etc/fail2ban/jail.d/sshd.local <<'EOF'
+[sshd]
+enabled = true
+port = 2027
+maxretry = 3
+findtime = 10m
+bantime = 1m
+EOF
+systemctl enable --now fail2ban
+systemctl restart fail2ban
+fail2ban-client status sshd` }
+      },
+      "3.9": {
+        "hq-srv": { source: "HQ-SRV · план резервного копирования", text: `# Установите сервер управления Cyber Backup 18 (или совместимый продукт)
+# из дистрибутива, разрешённого площадкой, затем настройте в его Web UI:
+Подразделение: irpo
+Администратор: irpoadmin
+Узел-источник: HQ-SRV
+Объект резервного копирования: /etc и все подкаталоги
+Узел хранения: HQ-CLI
+Хранилище на HQ-CLI: /backup
+# Создайте план и запустите первичное резервное копирование.
+# Агент/узел хранения HQ-CLI регистрируется в консоли продукта.` },
+        "hq-cli": { source: "HQ-CLI · storage node", text: `mkdir -p /backup
+chmod 700 /backup
+# Установите агент Cyber Backup с ролью узла хранения.
+# Зарегистрируйте узел в сервере управления и добавьте /backup
+# как устройство хранения через консоль продукта.
+df -h /backup` }
+      }
+    };
+
+    let activeAssignment = "1";
+    let activeModule = "1.1";
     let selectedDevice = "hq-rtr";
 
     const $ = (selector) => document.querySelector(selector);
+    const assignmentNav = $("#assignments");
     const moduleNav = $("#modules");
-    const moduleLabel = () => modules.find((item) => item.id === activeModule).title;
+    const currentAssignment = () => assignments.find((item) => item.id === activeAssignment);
+    const currentPoint = () => currentAssignment().points.find(([id]) => id === activeModule);
+    const moduleLabel = () => currentPoint()[1];
 
-    function renderModules() {
-      moduleNav.innerHTML = modules.map((item) => `
-        <button class="module-tab ${item.id === activeModule ? "active" : ""}" type="button" data-module="${item.id}" aria-pressed="${item.id === activeModule}">
-          <span class="module-number">0${item.id}</span>
-          <span><span class="module-name">${item.title}</span><span class="module-subtitle">${item.subtitle}</span></span>
+    function renderAssignments() {
+      assignmentNav.innerHTML = assignments.map((item) => `
+        <button class="assignment-tab ${item.id === activeAssignment ? "active" : ""}" type="button" data-assignment="${item.id}" aria-pressed="${item.id === activeAssignment}">
+          ${item.title}<span>${item.subtitle}</span>
         </button>`).join("");
-      moduleNav.querySelectorAll("[data-module]").forEach((button) => {
+      assignmentNav.querySelectorAll("[data-assignment]").forEach((button) => {
         button.addEventListener("click", () => {
-          activeModule = Number(button.dataset.module);
+          activeAssignment = button.dataset.assignment;
+          activeModule = currentAssignment().points[0][0];
+          renderAssignments();
           renderModules();
           renderDevice();
           highlightLinks();
         });
       });
-      $("#module-description").textContent = modules.find((item) => item.id === activeModule).description;
-      $("#current-module-label").textContent = `0${activeModule} · ${moduleLabel()}`;
+    }
+
+    function renderModules() {
+      const points = currentAssignment().points;
+      moduleNav.innerHTML = points.map(([id, title, description]) => `
+        <button class="module-tab ${id === activeModule ? "active" : ""}" type="button" data-module="${id}" aria-pressed="${id === activeModule}">
+          <span class="module-number">${id}</span>
+          <span><span class="module-name">${title}</span><span class="module-subtitle">${description}</span></span>
+        </button>`).join("");
+      moduleNav.querySelectorAll("[data-module]").forEach((button) => {
+        button.addEventListener("click", () => {
+          activeModule = button.dataset.module;
+          renderModules();
+          renderDevice();
+          highlightLinks();
+        });
+      });
+      $("#module-description").textContent = `${currentAssignment().title} · пункт ${activeModule}: ${currentPoint()[2]}`;
+      $("#current-module-label").textContent = `${activeModule} · ${moduleLabel()}`;
     }
 
     function renderDevice() {
       const device = devices[selectedDevice];
-      const moduleCommands = device.commands[activeModule];
+      const moduleCommands = pointCommands[activeModule]?.[selectedDevice];
       $("#device-type").textContent = device.type;
       $("#device-name").textContent = device.name;
       $("#device-host").textContent = device.host;
       $("#device-meta").innerHTML = device.meta.map((item) => `<span class="chip">${item}</span>`).join("");
       $("#interface-list").innerHTML = device.interfaces.map(([name, value]) => `<div class="interface-row"><span>${name}</span><code>${value}</code></div>`).join("");
       $("#command-source").textContent = moduleCommands?.source ?? "";
-      $("#command-box").textContent = moduleCommands?.text ?? "Для этого устройства в текущем модуле нет отдельных команд. Выберите другой этап или устройство.";
+      $("#command-box").textContent = moduleCommands?.text ?? "Для этого устройства в выбранном пункте отдельных команд нет. Выберите связанное устройство на карте.";
       $("#command-box").classList.toggle("empty", !moduleCommands);
       document.querySelectorAll(".node").forEach((node) => {
         node.classList.toggle("selected", node.dataset.device === selectedDevice);
@@ -705,21 +1582,17 @@ mkdir -p /etc/ansible
     }
 
     function highlightLinks() {
-      const activeIds = Object.keys(devices).filter((id) => devices[id].commands[activeModule]);
+      const activeIds = Object.keys(pointCommands[activeModule] ?? {});
       document.querySelectorAll(".node").forEach((node) => node.classList.toggle("active", activeIds.includes(node.dataset.device)));
       document.querySelectorAll("#links .link").forEach((link) => {
-        const active = activeIds.includes(link.dataset.from) && activeIds.includes(link.dataset.to);
+        const active = activeIds.includes(link.dataset.from) || activeIds.includes(link.dataset.to);
         link.classList.toggle("active", active);
       });
       document.querySelectorAll("#links g").forEach((label) => {
-        const labelText = label.textContent;
+        const pair = label.dataset.link?.split("|") ?? [];
         const matchingPath = [...document.querySelectorAll("#links .link")].find((path) => {
           const names = [path.dataset.from, path.dataset.to];
-          return (labelText.includes("VLAN") && names.includes("hq-rtr")) ||
-            (labelText.includes("te0") && names.includes("isp")) ||
-            (labelText.includes("172.16.30") && names.includes("br-fw")) ||
-            (labelText.includes("172.16.40") && names.includes("br-srv")) ||
-            (labelText.includes("GRE") && path.classList.contains("backup"));
+          return pair.length === 2 && pair.every((name) => names.includes(name));
         });
         label.querySelector(".link-label-bg").classList.toggle("active", Boolean(matchingPath && matchingPath.classList.contains("active")));
       });
@@ -727,13 +1600,12 @@ mkdir -p /etc/ansible
 
     function moduleScript() {
       const title = moduleLabel();
-      const sections = Object.entries(devices)
-        .filter(([, device]) => device.commands[activeModule])
-        .map(([, device]) => {
-          const command = device.commands[activeModule];
+      const sections = Object.entries(pointCommands[activeModule] ?? {})
+        .map(([deviceId, command]) => {
+          const device = devices[deviceId];
           return `\n# ===== ${device.name} · ${command.source} =====\n${command.text}`;
         });
-      return `# AU-Team · ${title}\n# Подборка команд по устройствам; выполняйте блок на соответствующем устройстве.\n# Проверьте значения и применимость команд к вашей версии ОС/оборудования.\n# Сгенерировано интерактивной картой сети.\n${sections.join("\n")}\n`;
+      return `# AU-Team · ${activeAssignment} · ${activeModule} ${title}\n# Подборка команд по устройствам; выполняйте блок на соответствующем устройстве.\n# Проверьте значения и применимость команд к вашей версии ОС/оборудования.\n# Сгенерировано интерактивной картой сети.\n${sections.join("\n")}\n`;
     }
 
     function download(filename, contents) {
@@ -769,15 +1641,15 @@ mkdir -p /etc/ansible
       });
     });
 
-    $("#download-module").addEventListener("click", () => download(`module-${activeModule}-${["", "network", "gre-ospf", "services"][activeModule]}.txt`, moduleScript()));
+    $("#download-module").addEventListener("click", () => download(`assignment-${activeAssignment}-point-${activeModule.split(".")[1]}.txt`, moduleScript()));
     $("#download-device").addEventListener("click", () => {
       const device = devices[selectedDevice];
-      const command = device.commands[activeModule];
+      const command = pointCommands[activeModule]?.[selectedDevice];
       if (!command) return toast("Для устройства нет команд в этом модуле");
-      download(`${device.name.toLowerCase()}-module-${activeModule}.txt`, `# ${device.name} · ${moduleLabel()}\n# ${command.source}\n${command.text}\n`);
+      download(`${device.name.toLowerCase()}-${activeModule}.txt`, `# ${device.name} · ${activeModule} ${moduleLabel()}\n# ${command.source}\n${command.text}\n`);
     });
     $("#copy-commands").addEventListener("click", async () => {
-      const command = devices[selectedDevice].commands[activeModule];
+      const command = pointCommands[activeModule]?.[selectedDevice];
       if (!command) return toast("Для устройства нет команд в этом модуле");
       try {
         await navigator.clipboard.writeText(command.text);
@@ -787,6 +1659,7 @@ mkdir -p /etc/ansible
       }
     });
 
+    renderAssignments();
     renderModules();
     renderDevice();
     highlightLinks();
